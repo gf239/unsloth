@@ -51,7 +51,7 @@ test("the Steps slider reaches every model's default: Krea-2-raw ships 52", () =
   const page = readSrc("features/images/images-page.tsx");
   assert.match(
     page,
-    /max=\{stepsSliderMax\(pendingModelDefaults\?\.steps \?\? residentSteps, steps\)\}/,
+    /max=\{maxSteps \?\? stepsSliderMax\(pendingModelDefaults\?\.steps \?\? residentSteps, steps\)\}/,
   );
   assert.doesNotMatch(page, /label="Steps"[\s\S]{0,300}max=\{50\}/);
 });
@@ -92,11 +92,10 @@ test("the Seed field has Random and Reuse last seed buttons", () => {
   );
   assert.match(
     page,
-    /const runSeed = lastSeedOf\(res\.images\);\n\s+if \(runSeed !== null\) setSessionSeed\(runSeed\);/,
+    /const runSeed = lastSeedOf\(res\.images\);[\s\S]{0,300}if \(runSeed !== null && runAt >= sessionSeedAt\.current\) \{[\s\S]{0,120}setSessionSeed\(runSeed\);/,
   );
-  // A HugeIcons glyph only this lazy page uses still lands in the eager icon chunk via the barrel
-  // and pushed the startup budget over, so Reuse last seed draws lucide's Recycle.
-  assert.match(page, /<Recycle className="size-4" strokeWidth=\{1\.5\} \/>/);
+  assert.match(page, /<Shuffle className="size-4" strokeWidth=\{1\.5\} \/>/);
+  assert.match(page, /<HugeiconsIcon icon=\{HistoryIcon\} className="size-4" strokeWidth=\{1\.5\} \/>/);
   assert.doesNotMatch(page, /Recycle01Icon/);
 });
 
@@ -175,11 +174,12 @@ test("restoring an inpaint record resets mask options it omitted at their defaul
 
 test("a run whose response was lost still becomes the seed Reuse last seed picks", () => {
   const page = readSrc("features/images/images-page.tsx");
-  assert.match(page, /const runBaseSeed = baseSeed \+ i \* batchSize;/);
+  // A variation run keeps one seed across runs (the variation seed advances instead).
+  assert.match(page, /const runBaseSeed = varying \? baseSeed : baseSeed \+ i \* batchSize;/);
   assert.match(page, /seed: runBaseSeed,/);
   assert.match(
     page,
-    /if \(!\(err instanceof GenerateResponseLostError\)\) throw err;[\s\S]*?if \(!external\) setSessionSeed\(runBaseSeed\);\n\s+setGenDone\(i \+ 1\);\n\s+continue;/,
+    /if \(!\(err instanceof GenerateResponseLostError\)\) throw err;[\s\S]*?if \(!external && gainedAt >= sessionSeedAt\.current\) \{[\s\S]{0,120}setSessionSeed\(compare\?\.sentSeed\(i\) \?\? runBaseSeed\);\n\s+\}\n\s+setGenDone\(i \+ 1\);\n\s+continue;/,
   );
 });
 
